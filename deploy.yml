@@ -1,0 +1,50 @@
+name: Auf GitHub Pages veröffentlichen
+
+# Baut die App bei jedem Push auf "main" automatisch neu und veröffentlicht sie
+# unter https://resismilla.github.io/Budgetplaner/ (Abschnitt 4: "Hosting des
+# Frontends als statische Seite über GitHub Pages"). Damit entfällt ein
+# manueller Build-Schritt — Smilla muss nur noch die Dateien hochladen.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          # Nicht geheim (Publishable Key, siehe Abschnitt 4 der Spezifikation) —
+          # trotzdem als Repository-Secret hinterlegt, weil GitHub Actions
+          # Build-Zeit-Variablen grundsätzlich so bereitstellt.
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

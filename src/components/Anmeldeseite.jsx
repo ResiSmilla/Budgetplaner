@@ -1,6 +1,14 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 
+// Vorübergehende Diagnose-Hilfe (Dezember 2026): Auf der Live-Seite kam nach
+// dem Anklicken des Magic Links wiederholt "Server nicht erreichbar", was auf
+// eine falsch berechnete Rücksprung-Adresse hindeutet. Dieser Wert wird
+// sichtbar auf der Seite angezeigt, damit sich prüfen lässt, was der
+// tatsächlich ausgelieferte Code berechnet, ohne dafür eine E-Mail zu
+// verbrauchen. Wieder entfernen, sobald der Fehler gefunden ist.
+const berechneteRedirectAdresse = window.location.origin + import.meta.env.BASE_URL
+
 export function Anmeldeseite() {
   const [email, setEmail] = useState('')
   const [wirdGesendet, setWirdGesendet] = useState(false)
@@ -15,7 +23,11 @@ export function Anmeldeseite() {
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: window.location.origin,
+        // window.location.origin allein liefert nur "https://resismilla.github.io" —
+        // ohne den Unterordner "/Budgetplaner/", unter dem die Seite auf GitHub Pages
+        // tatsächlich liegt. import.meta.env.BASE_URL ergänzt genau diesen Unterordner
+        // (im lokalen Testbetrieb ist er einfach "/", das bleibt also unverändert).
+        emailRedirectTo: berechneteRedirectAdresse,
       },
     })
 
@@ -72,6 +84,10 @@ export function Anmeldeseite() {
             </button>
           </form>
         )}
+
+        <p className="mt-6 break-all text-xs text-slate-300">
+          Diagnose, bitte Smilla melden: {berechneteRedirectAdresse}
+        </p>
       </div>
     </div>
   )

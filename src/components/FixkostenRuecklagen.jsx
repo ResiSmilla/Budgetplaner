@@ -1,0 +1,340 @@
+import { useCallback, useEffect, useState } from 'react'
+import { kategorienLaden } from '../lib/kategorien'
+import {
+  fixkostenLaden,
+  fixkostenAktualisieren,
+} from '../lib/fixkosten'
+import { ruecklagenLaden } from '../lib/ruecklagen'
+import {
+  summenJeKategorieDesMonats,
+  summeFixkostenGezahltJeKategorie,
+  summenProRuecklage,
+} from '../lib/buchungen'
+import {
+  fixkostenMonat,
+  jahressumme,
+  naechsteAenderung,
+  restschuld,
+  ruecklagenBestand,
+} from '../logik/budget'
+import { formatBetrag, formatDatum, formatMonatKurz, monatAlsIso } from '../logik/format'
+import { FixkostenBearbeiten } from './FixkostenBearbeiten'
+import { FixbetragBearbeiten } from './FixbetragBearbeiten'
+import { RuecklageBearbeiten } from './RuecklageBearbeiten'
+
+const RHYTHMUS_KURZ = {
+  monatlich: 'monatlich',
+  vierteljaehrlich: 'vierteljährlich',
+  halbjaehrlich: 'halbjährlich',
+  jaehrlich: 'jährlich',
+}
+
+// Bildschirm 3 (Abschnitt 7): Fixkosten und Rücklagen. Das 12-Monats-
+// Verlaufsdiagramm aus der Spezifikation ist bewusst nicht enthalten —
+// Diagramme sind laut Abschnitt 4 ausdrücklich einem späteren Ausbaustand
+// vorbehalten (Recharts wurde noch nicht eingebunden).
+export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
+  const [kategorien, setKategorien] = useState([])
+  const [fixkosten, setFixkosten] = useState([])
+  const [ruecklagen, setRuecklagen] = useState([])
+  const [einnahmenGesamt, setEinnahmenGesamt] = useState(0)
+  const [geleistetJeKategorie, setGeleistetJeKategorie] = useState({})
+  const [entnahmenJeRuecklage, setEntnahmenJeRuecklage] = useState({})
+  const [laedt, setLaedt] = useState(true)
+  const [fehler, setFehler] = useState(null)
+  const [version, setVersion] = useState(0)
+
+  const [bearbeitetePosition, setBearbeitetePosition] = useState(null)
+  const [neuePosition, setNeuePosition] = useState(false)
+  const [betragFuerPosition, setBetragFuerPosition] = useState(null)
+  const [bearbeiteterTopf, setBearbeiteterTopf] = useState(null)
+  const [neuerTopf, setNeuerTopf] = useState(false)
+
+  const neuLaden = useCallback(() => setVersion((v) => v + 1), [])
+
+  useEffect(() => {
+    let abgebrochen = false
+    setLaedt(true)
+    Promise.all([
+      kategorienLaden({ nurAktiv: true, arten: ['fix', 'sparen'] }),
+      fixkostenLaden({ nurAktiv: false }),
+      ruecklagenLaden(),
+      summenJeKategorieDesMonats(),
+      summeFixkostenGezahltJeKategorie(),
+      summenProRuecklage(),
+    ])
+      .then(
+        ([
+          geladeneKategorien,
+          geladeneFixkosten,
+          geladeneRuecklagen,
+          summen,
+          geleistet,
+          entnahmen,
+        ]) => {
+          if (abgebrochen) return
+          setKategorien(geladeneKategorien)
+          setFixkosten(geladeneFixkosten)
+          setRuecklagen(geladeneRuecklagen)
+          setEinnahmenGesamt(summen.einnahmenGesamt)
+          setGeleistetJeKategorie(geleistet)
+          setEntnahmenJeRuecklage(entnahmen)
+        }
+      )
+      .catch((e) => {
+        if (!abgebrochen) setFehler(e.message)
+      })
+      .finally(() => {
+        if (!abgebrochen) setLaedt(false)
+      })
+    return () => {
+      abgebrochen = true
+    }
+  }, [version])
+
+  async function handleAktivSchalten(posten) {
+    try {
+      await fixkostenAktualisieren(posten.id, { aktiv: !posten.aktiv })
+      neuLaden()
+    } catch (e) {
+      setFehler(e.message)
+    }
+  }
+
+  const monat = monatAlsIso()
+  const fixkostenPositionen = fixkosten.filter((f) => f.kategorien?.art === 'fix')
+  const sparratenPositionen = fixkosten.filter((f) => f.kategorien?.art === 'sparen')
+
+  const fixkostenMonatSumme = fixkostenMonat(fixkostenPositionen, monat)
+  const fixkostenJahresSumme = jahressumme(fixkostenPositionen, monat)
+  const sparratenMonatSumme = fixkostenMonat(sparratenPositionen, monat)
+  const anteilAnEinnahmen =
+    einnahmenGesamt > 0 ? (fixkostenMonatSumme / einnahmenGesamt) * 100 : 0
+
+  return (
+    <div className="mx-auto max-w-md space-y-6 px-4 py-6">
+      <button onClick={onZurueck} className="text-sm text-slate-500">
+        ‹ Zurück
+      </button>
+
+      <h2 className="text-lg font-semibold text-slate-900">Fixkosten und Rücklagen</h2>
+
+      {fehler && <p className="text-sm text-red-600">{fehler}</p>}
+      {laedt && <p className="text-sm text-slate-400">Wird geladen …</p>}
+
+      <section className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm">
+        <div className="flex items-center justify-between">
+          <span className="text-slate-500">Fixkosten diesen Monat</span>
+          <span className="font-medium text-slate-900">
+            {formatBetrag(fixkostenMonatSumme)}
+          </span>
+        </div>
+        <div className="mt-1 flex items-center justify-between">
+          <span className="text-slate-500">Fixkosten dieses Jahr</span>
+          <span className="font-medium text-slate-900">
+            {formatBetrag(fixkostenJahresSumme)}
+          </span>
+        </div>
+        <div className="mt-1 flex items-center justify-between">
+          <span className="text-slate-500">Anteil an Einnahmen</span>
+          <span className="font-medium text-slate-900">
+            {anteilAnEinnahmen.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %
+          </span>
+        </div>
+        <div className="mt-3 border-t border-slate-100 pt-3" />
+        <div className="flex items-center justify-between">
+          <span className="text-slate-500">Sparraten diesen Monat</span>
+          <span className="font-medium text-slate-900">
+            {formatBetrag(sparratenMonatSumme)}
+          </span>
+        </div>
+      </section>
+
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-sm font-medium text-slate-500">Fixkosten &amp; Sparraten</h3>
+          <button
+            onClick={() => setNeuePosition(true)}
+            className="text-sm text-slate-500 underline"
+          >
+            + Neu
+          </button>
+        </div>
+
+        {fixkosten.length === 0 && !laedt && (
+          <p className="text-sm text-slate-400">Noch keine Position angelegt.</p>
+        )}
+
+        {fixkosten.length > 0 && (
+          <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
+            {fixkosten.map((posten) => {
+              const betrag = fixkostenMonat([posten], monat)
+              const aenderung = naechsteAenderung(posten.fixbetraege, monat)
+              const rest =
+                posten.gesamtbetrag != null
+                  ? restschuld(
+                      Number(posten.gesamtbetrag),
+                      geleistetJeKategorie[posten.kategorie_id] ?? 0
+                    )
+                  : null
+
+              return (
+                <li key={posten.id} className="px-4 py-3 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div
+                        className={
+                          posten.aktiv ? 'font-medium text-slate-900' : 'text-slate-400 line-through'
+                        }
+                      >
+                        {posten.name}
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        {formatBetrag(betrag)} · {RHYTHMUS_KURZ[posten.rhythmus] ?? posten.rhythmus}
+                        {posten.naechste_faelligkeit
+                          ? ` · nächste Fälligkeit ${formatDatum(posten.naechste_faelligkeit)}`
+                          : ''}
+                      </div>
+                      {posten.laeuft_bis && (
+                        <div className="text-xs text-slate-400">
+                          endet {formatMonatKurz(posten.laeuft_bis)}
+                        </div>
+                      )}
+                      {aenderung && (
+                        <div className="text-xs text-slate-400">
+                          ab {formatMonatKurz(aenderung.monat)}: {formatBetrag(aenderung.betrag)}
+                        </div>
+                      )}
+                      {rest != null && (
+                        <div className="text-xs text-slate-400">
+                          Restschuld {formatBetrag(rest)}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-3 text-xs">
+                    <button
+                      onClick={() => setBetragFuerPosition(posten)}
+                      className="text-slate-500 underline"
+                    >
+                      neuer Betrag
+                    </button>
+                    <button
+                      onClick={() => setBearbeitetePosition(posten)}
+                      className="text-slate-500 underline"
+                    >
+                      bearbeiten
+                    </button>
+                    <button
+                      onClick={() => handleAktivSchalten(posten)}
+                      className="text-slate-500 underline"
+                    >
+                      {posten.aktiv ? 'deaktivieren' : 'aktivieren'}
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-sm font-medium text-slate-500">Rücklagentöpfe</h3>
+          <button
+            onClick={() => setNeuerTopf(true)}
+            className="text-sm text-slate-500 underline"
+          >
+            + Neu
+          </button>
+        </div>
+
+        {ruecklagen.length === 0 && !laedt && (
+          <p className="text-sm text-slate-400">Noch kein Topf angelegt.</p>
+        )}
+
+        {ruecklagen.length > 0 && (
+          <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
+            {ruecklagen.map((topf) => {
+              const bestand = ruecklagenBestand({
+                monatlicheZufuehrung: Number(topf.monatliche_zufuehrung),
+                erstelltAb: topf.erstellt_am.slice(0, 7),
+                bisMonat: monat,
+                entnahmen: entnahmenJeRuecklage[topf.id] ?? 0,
+              })
+
+              return (
+                <li key={topf.id} className="px-4 py-3 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <button
+                      onClick={() => onRuecklageWaehlen?.(topf)}
+                      className="flex-1 text-left font-medium text-slate-900 hover:underline"
+                    >
+                      {topf.name}
+                    </button>
+                    <button
+                      onClick={() => setBearbeiteterTopf(topf)}
+                      className="shrink-0 text-xs text-slate-400 underline"
+                    >
+                      bearbeiten
+                    </button>
+                  </div>
+                  <div className="mt-1 text-xs text-slate-400">
+                    Bestand {formatBetrag(bestand)} · Zuführung{' '}
+                    {formatBetrag(Number(topf.monatliche_zufuehrung))}/Monat
+                    {topf.zielbetrag != null
+                      ? ` · Ziel ${formatBetrag(Number(topf.zielbetrag))}`
+                      : ''}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+
+      {(neuePosition || bearbeitetePosition) && (
+        <FixkostenBearbeiten
+          posten={bearbeitetePosition}
+          kategorien={kategorien}
+          onFertig={() => {
+            setNeuePosition(false)
+            setBearbeitetePosition(null)
+            neuLaden()
+          }}
+          onAbbrechen={() => {
+            setNeuePosition(false)
+            setBearbeitetePosition(null)
+          }}
+        />
+      )}
+
+      {betragFuerPosition && (
+        <FixbetragBearbeiten
+          posten={betragFuerPosition}
+          onFertig={() => {
+            setBetragFuerPosition(null)
+            neuLaden()
+          }}
+          onAbbrechen={() => setBetragFuerPosition(null)}
+        />
+      )}
+
+      {(neuerTopf || bearbeiteterTopf) && (
+        <RuecklageBearbeiten
+          topf={bearbeiteterTopf}
+          onFertig={() => {
+            setNeuerTopf(false)
+            setBearbeiteterTopf(null)
+            neuLaden()
+          }}
+          onAbbrechen={() => {
+            setNeuerTopf(false)
+            setBearbeiteterTopf(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}
