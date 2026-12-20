@@ -11,6 +11,11 @@ import { VitePWA } from 'vite-plugin-pwa'
 // dass eine neu hochgeladene Version beim nächsten Öffnen automatisch
 // übernommen wird, ohne dass die Nutzerin selbst etwas tun muss.
 export default defineConfig({
+  // GitHub Pages veröffentlicht dieses Projekt unter einem Unterpfad
+  // (https://resismilla.github.io/Budgetplaner/), nicht unter der Root-Domain.
+  // Ohne diesen Pfad würden Skripte, Icons und das Manifest im Build auf
+  // falsche, nicht existierende Adressen zeigen.
+  base: '/Budgetplaner/',
   plugins: [
     react(),
     tailwindcss(),
@@ -25,7 +30,8 @@ export default defineConfig({
         theme_color: '#0f172a',
         background_color: '#f8fafc',
         display: 'standalone',
-        start_url: '/',
+        start_url: '/Budgetplaner/',
+        scope: '/Budgetplaner/',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
