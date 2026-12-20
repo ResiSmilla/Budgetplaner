@@ -52,7 +52,7 @@ export function warteschlangeHinzufuegen({ betrag, kategorie, ruecklage, datum, 
 // (z. B. Verbindung gleich wieder weg) und lässt den Rest stehen — bereits
 // übertragene Einträge werden sofort aus der Warteschlange entfernt, damit bei
 // einem späteren Abbruch nichts doppelt gebucht wird.
-export async function warteschlangeVerarbeiten() {
+async function nacheinanderUebertragen() {
   let liste = laden()
   while (liste.length > 0) {
     const eintrag = liste[0]
@@ -74,4 +74,22 @@ export async function warteschlangeVerarbeiten() {
     speichern(liste)
   }
   return liste.length
+}
+
+// App.jsx hört inzwischen auf mehrere Ereignisse ("online", "focus",
+// "visibilitychange"), die beim Wiederherstellen der Verbindung auch fast
+// gleichzeitig feuern können. Ohne diese Sperre würden zwei gleichzeitige
+// Aufrufe denselben wartenden Eintrag doppelt übertragen — genau das, was die
+// zentrale Verarbeitung an einer einzigen Stelle eigentlich verhindern soll.
+// Läuft bereits eine Übertragung, wartet ein zweiter Aufruf einfach auf deren
+// Ergebnis, statt selbst noch einmal von vorne zu beginnen.
+let laufendesVersprechen = null
+
+export function warteschlangeVerarbeiten() {
+  if (!laufendesVersprechen) {
+    laufendesVersprechen = nacheinanderUebertragen().finally(() => {
+      laufendesVersprechen = null
+    })
+  }
+  return laufendesVersprechen
 }

@@ -25,16 +25,32 @@ function AngemeldeterBereich() {
   }, [])
 
   // Ausbaustufe 5: offline erfasste Buchungen beim Start (falls zwischenzeitlich
-  // wieder Verbindung da ist) und sobald der Browser "online" meldet
-  // automatisch nachliefern — unabhängig davon, auf welchem Bildschirm sich
-  // die Nutzerin gerade befindet.
+  // wieder Verbindung da ist) automatisch nachliefern — unabhängig davon, auf
+  // welchem Bildschirm sich die Nutzerin gerade befindet.
+  //
+  // Beim Flugmodus-Test festgestellt: Das Browser-Ereignis "online" allein
+  // reicht nicht zuverlässig, insbesondere auf dem iPhone — nach Ausschalten
+  // des Flugmodus kam die Buchung erst nach manuellem Neuladen der Seite an.
+  // Deshalb zusätzlich auf "visibilitychange" und "focus" hören: Beides
+  // feuert zuverlässig, wenn man z. B. aus der Kontrollzentrale (wo man den
+  // Flugmodus ausschaltet) zur App zurückkehrt, auch wenn "online" selbst
+  // nicht ausgelöst wird.
   useEffect(() => {
     warteschlangeVerarbeiten().catch(() => {})
-    function beiVerbindung() {
+    function erneutVersuchen() {
       warteschlangeVerarbeiten().catch(() => {})
     }
-    window.addEventListener('online', beiVerbindung)
-    return () => window.removeEventListener('online', beiVerbindung)
+    function beiSichtbarkeitswechsel() {
+      if (document.visibilityState === 'visible') erneutVersuchen()
+    }
+    window.addEventListener('online', erneutVersuchen)
+    window.addEventListener('focus', erneutVersuchen)
+    document.addEventListener('visibilitychange', beiSichtbarkeitswechsel)
+    return () => {
+      window.removeEventListener('online', erneutVersuchen)
+      window.removeEventListener('focus', erneutVersuchen)
+      document.removeEventListener('visibilitychange', beiSichtbarkeitswechsel)
+    }
   }, [])
 
   return (
