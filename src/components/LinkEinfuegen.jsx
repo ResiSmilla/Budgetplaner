@@ -1,24 +1,22 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { anmeldelinkLesen } from '../logik/anmeldelink'
+import { anmeldungLesen } from '../logik/anmeldelink'
 
-// Auf dem iPhone öffnen sich Links aus Mails immer in Safari, und die auf dem
-// Home-Bildschirm installierte App hat einen davon getrennten Speicher — die
-// Anmeldung käme also nie in der App an. Deshalb lässt sich der Link hier
-// einfügen; die App löst ihn dann selbst ein. Ein Zahlencode in der Mail wäre
-// bequemer, dafür müsste aber die Mailvorlage geändert werden, was Supabase
-// im kostenlosen Tarif nur mit eigenem Mailversand erlaubt.
-export function LinkEinfuegen() {
-  const [link, setLink] = useState('')
+// Eingabe des Zahlencodes aus der Anmeldemail. Nötig, weil Links aus Mails auf
+// dem iPhone immer in Safari aufgehen und die installierte App einen davon
+// getrennten Speicher hat. Ein eingefügter Anmeldelink wird ebenfalls
+// angenommen, falls die Mail (Standardvorlage von Supabase) keinen Code enthält.
+export function LinkEinfuegen({ email }) {
+  const [eingabe, setEingabe] = useState('')
   const [laeuft, setLaeuft] = useState(false)
   const [fehler, setFehler] = useState(null)
 
   async function handleSubmit(ereignis) {
     ereignis.preventDefault()
     setFehler(null)
-    const angaben = anmeldelinkLesen(link)
+    const angaben = anmeldungLesen(eingabe, email)
     if (!angaben) {
-      setFehler('Das ist kein Anmeldelink. Bitte den Link aus der Mail kopieren und hier einfügen.')
+      setFehler('Das ist kein gültiger Code. Bitte die Ziffern aus der Mail eingeben.')
       return
     }
     setLaeuft(true)
@@ -28,31 +26,26 @@ export function LinkEinfuegen() {
     if (error) {
       setFehler(
         error.status === 403
-          ? 'Der Link ist abgelaufen oder wurde schon benutzt. Bitte einen neuen anfordern.'
+          ? 'Der Code stimmt nicht oder ist abgelaufen. Es gilt immer nur der Code aus der neuesten Mail.'
           : error.message
       )
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3 border-t border-slate-200 pt-4">
-      <label htmlFor="link" className="block text-sm font-medium text-slate-700">
-        In der App auf dem Handy: Link einfügen
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <label htmlFor="code" className="block text-sm font-medium text-slate-700">
+        Code aus der Mail
       </label>
-      <p className="text-sm text-slate-600">
-        Den Link in der Mail nicht antippen, sondern gedrückt halten, „Link kopieren“ wählen und
-        hier einfügen.
-      </p>
       <input
-        id="link"
+        id="code"
         type="text"
+        inputMode="numeric"
+        autoComplete="one-time-code"
         required
-        autoComplete="off"
-        autoCapitalize="none"
-        value={link}
-        onChange={(e) => setLink(e.target.value)}
-        className="w-full rounded-md border border-slate-300 px-3 py-2 text-base focus:border-slate-500 focus:outline-none"
-        placeholder="https://…"
+        value={eingabe}
+        onChange={(e) => setEingabe(e.target.value)}
+        className="w-full rounded-md border border-slate-300 px-3 py-2 text-lg tracking-widest focus:border-slate-500 focus:outline-none"
       />
       {fehler && (
         <p role="alert" className="text-sm text-red-700">
@@ -64,8 +57,11 @@ export function LinkEinfuegen() {
         disabled={laeuft}
         className="w-full rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
       >
-        {laeuft ? 'Wird angemeldet …' : 'Mit Link anmelden'}
+        {laeuft ? 'Wird angemeldet …' : 'Anmelden'}
       </button>
+      <p className="text-xs text-slate-600">
+        Steht in der Mail nur ein Link, kannst du ihn kopieren und hier einfügen.
+      </p>
     </form>
   )
 }

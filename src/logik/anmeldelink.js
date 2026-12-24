@@ -1,7 +1,13 @@
-// Holt aus einem kopierten Anmeldelink den einmaligen Schlüssel heraus.
-// Der Link hat die Form
+// Deutet, was in das Anmeldefeld eingetragen wurde: den Zahlencode aus der
+// Mail oder ersatzweise einen kopierten Anmeldelink der Form
 // https://<projekt>.supabase.co/auth/v1/verify?token=…&type=magiclink&redirect_to=…
-export function anmeldelinkLesen(text) {
+// Die Codelänge ist in Supabase einstellbar (6 bis 10 Ziffern).
+export function anmeldungLesen(text, email) {
+  const ziffern = text.replace(/[\s-]/g, '')
+  if (/^\d{6,10}$/.test(ziffern)) {
+    return { email: email.trim(), token: ziffern, type: 'email' }
+  }
+
   const treffer = text.match(/https:\/\/\S+/)
   let adresse
   try {
