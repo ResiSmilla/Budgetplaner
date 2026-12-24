@@ -13,6 +13,7 @@ import {
 } from '../logik/budget'
 import { formatBetrag, formatJsDatum, monatAlsIso, monatsname } from '../logik/format'
 import { BudgetBearbeiten } from './BudgetBearbeiten'
+import { ExportHinweis } from './ExportHinweis'
 
 // Die Startansicht: Kategorie ist Navigation, nicht Filter (Abschnitt 3 der
 // Spezifikation). Variable Kategorien bekommen seit Ausbaustufe 3 einen
@@ -29,7 +30,7 @@ const AMPEL_FARBEN = {
   rot: 'bg-red-500',
 }
 
-export function Kategorienliste({ onKategorieWaehlen }) {
+export function Kategorienliste({ onKategorieWaehlen, onSicherungOeffnen }) {
   const [kategorien, setKategorien] = useState([])
   const [ausgabenJeKategorie, setAusgabenJeKategorie] = useState({})
   const [einnahmenGesamt, setEinnahmenGesamt] = useState(0)
@@ -181,6 +182,8 @@ export function Kategorienliste({ onKategorieWaehlen }) {
           </p>
         </section>
 
+        <ExportHinweis onOeffnen={onSicherungOeffnen} />
+
         <section>
           <h2 className="mb-3 text-sm font-medium text-slate-500">Nach Bereich</h2>
           <p className="mb-2 text-xs text-slate-400">
@@ -190,8 +193,8 @@ export function Kategorienliste({ onKategorieWaehlen }) {
 
           {!laedt && gruppenNamen.length === 0 && (
             <p className="text-sm text-slate-400">
-              Noch keine Kategorie einer Gruppe zugeordnet. Das lässt sich in der
-              Kategorienverwaltung nachtragen.
+              Noch keine Kategorie einer Gruppe zugeordnet. Das lässt sich in den
+              Einstellungen nachtragen.
             </p>
           )}
 

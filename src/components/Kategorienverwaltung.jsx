@@ -16,7 +16,7 @@ const ART_LABEL = {
   sparen: 'Sparen',
 }
 
-export function Kategorienverwaltung({ onZurueck }) {
+export function Kategorienverwaltung() {
   const [kategorien, setKategorien] = useState([])
   const [laedt, setLaedt] = useState(true)
   const [fehler, setFehler] = useState(null)
@@ -109,13 +109,7 @@ export function Kategorienverwaltung({ onZurueck }) {
   }
 
   return (
-    <div className="mx-auto max-w-md space-y-6 px-4 py-6">
-      <button onClick={onZurueck} className="text-sm text-slate-500">
-        ‹ Zurück
-      </button>
-
-      <h2 className="text-lg font-semibold text-slate-900">Kategorien verwalten</h2>
-
+    <div className="space-y-6">
       {fehler && <p className="text-sm text-red-600">{fehler}</p>}
       {laedt && <p className="text-sm text-slate-400">Wird geladen …</p>}
 

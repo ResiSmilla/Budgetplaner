@@ -3,7 +3,7 @@ import { useAuth } from './context/AuthContext'
 import { GeschuetzteHuelle } from './components/GeschuetzteHuelle'
 import { Kategorienliste } from './components/Kategorienliste'
 import { Buchungsliste } from './components/Buchungsliste'
-import { Kategorienverwaltung } from './components/Kategorienverwaltung'
+import { Einstellungen } from './components/Einstellungen'
 import { FixkostenRuecklagen } from './components/FixkostenRuecklagen'
 import { RuecklagenBuchungen } from './components/RuecklagenBuchungen'
 import { Planung } from './components/Planung'
@@ -55,9 +55,9 @@ function AngemeldeterBereich() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-slate-200 bg-white px-6 py-4">
         <span className="text-sm text-slate-700">{nutzer.email}</span>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <button
             onClick={() => setAnsicht({ seite: 'kategorien' })}
             className="text-sm text-slate-500 hover:text-slate-700"
@@ -83,11 +83,11 @@ function AngemeldeterBereich() {
             Planung
           </button>
           <button
-            onClick={() => setAnsicht({ seite: 'verwaltung' })}
+            onClick={() => setAnsicht({ seite: 'einstellungen', reiter: 'kategorien' })}
             className="text-sm text-slate-500 hover:text-slate-700"
-            title="Kategorien verwalten"
+            title="Kategorien und Datensicherung"
           >
-            ⚙ Kategorien
+            ⚙ Einstellungen
           </button>
           <button
             onClick={abmelden}
@@ -104,6 +104,9 @@ function AngemeldeterBereich() {
             onKategorieWaehlen={(kategorie) =>
               setAnsicht({ seite: 'buchungsliste', kategorie })
             }
+            onSicherungOeffnen={() =>
+              setAnsicht({ seite: 'einstellungen', reiter: 'sicherung' })
+            }
           />
         )}
         {ansicht.seite === 'buchungsliste' && (
@@ -112,8 +115,12 @@ function AngemeldeterBereich() {
             onZurueck={() => setAnsicht({ seite: 'kategorien' })}
           />
         )}
-        {ansicht.seite === 'verwaltung' && (
-          <Kategorienverwaltung onZurueck={() => setAnsicht({ seite: 'kategorien' })} />
+        {ansicht.seite === 'einstellungen' && (
+          <Einstellungen
+            key={ansicht.reiter}
+            startReiter={ansicht.reiter}
+            onZurueck={() => setAnsicht({ seite: 'kategorien' })}
+          />
         )}
         {ansicht.seite === 'fixkosten' && (
           <FixkostenRuecklagen
