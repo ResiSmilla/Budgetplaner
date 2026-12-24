@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { LinkEinfuegen } from './LinkEinfuegen'
 
 const berechneteRedirectAdresse = window.location.origin + import.meta.env.BASE_URL
 
@@ -8,6 +9,9 @@ export function Anmeldeseite() {
   const [wirdGesendet, setWirdGesendet] = useState(false)
   const [linkGesendet, setLinkGesendet] = useState(false)
   const [fehler, setFehler] = useState(null)
+  // Wechselt man zur Mail-App, lädt das iPhone die App danach oft neu. Das Feld
+  // zum Einfügen muss deshalb auch ohne erneutes Anfordern erreichbar sein.
+  const [linkVorhanden, setLinkVorhanden] = useState(false)
 
   async function handleSubmit(ereignis) {
     ereignis.preventDefault()
@@ -42,10 +46,13 @@ export function Anmeldeseite() {
         <p className="mb-6 text-sm text-slate-500">Anmeldung per Magic Link</p>
 
         {linkGesendet ? (
-          <p className="text-sm text-slate-700">
-            Wir haben einen Anmeldelink an <strong>{email}</strong> geschickt. Öffne
-            ihn, um dich anzumelden.
-          </p>
+          <div className="space-y-4">
+            <p className="text-sm text-slate-700">
+              Wir haben einen Anmeldelink an <strong>{email}</strong> geschickt. Im Browser
+              genügt es, ihn zu öffnen.
+            </p>
+            <LinkEinfuegen />
+          </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -76,7 +83,21 @@ export function Anmeldeseite() {
             >
               {wirdGesendet ? 'Wird gesendet …' : 'Magic Link senden'}
             </button>
+            {!linkVorhanden && (
+              <button
+                type="button"
+                onClick={() => setLinkVorhanden(true)}
+                className="w-full text-sm text-slate-600 underline hover:text-slate-900"
+              >
+                Ich habe schon einen Link
+              </button>
+            )}
           </form>
+        )}
+        {!linkGesendet && linkVorhanden && (
+          <div className="mt-4">
+            <LinkEinfuegen />
+          </div>
         )}
       </div>
     </div>
