@@ -7,10 +7,11 @@ import {
 import { ruecklagenLaden } from '../lib/ruecklagen'
 import {
   summenJeKategorieDesMonats,
-  summeFixkostenGezahltJeKategorie,
+  summeGezahltJeKategorie,
   summenProRuecklage,
 } from '../lib/buchungen'
 import {
+  betragImMonat,
   fixkostenMonat,
   jahressumme,
   naechsteAenderung,
@@ -21,6 +22,7 @@ import { formatBetrag, formatDatum, formatMonatKurz, monatAlsIso } from '../logi
 import { FixkostenBearbeiten } from './FixkostenBearbeiten'
 import { FixbetragBearbeiten } from './FixbetragBearbeiten'
 import { RuecklageBearbeiten } from './RuecklageBearbeiten'
+import { SonderzahlungErfassen } from './SonderzahlungErfassen'
 
 const RHYTHMUS_KURZ = {
   monatlich: 'monatlich',
@@ -47,6 +49,7 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
   const [bearbeitetePosition, setBearbeitetePosition] = useState(null)
   const [neuePosition, setNeuePosition] = useState(false)
   const [betragFuerPosition, setBetragFuerPosition] = useState(null)
+  const [sonderzahlungFuer, setSonderzahlungFuer] = useState(null)
   const [bearbeiteterTopf, setBearbeiteterTopf] = useState(null)
   const [neuerTopf, setNeuerTopf] = useState(false)
 
@@ -55,12 +58,13 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
   useEffect(() => {
     let abgebrochen = false
     setLaedt(true)
+    const kategorienAbfrage = kategorienLaden({ nurAktiv: false, arten: ['fix', 'sparen'] })
     Promise.all([
-      kategorienLaden({ nurAktiv: true, arten: ['fix', 'sparen'] }),
+      kategorienAbfrage,
       fixkostenLaden({ nurAktiv: false }),
       ruecklagenLaden(),
       summenJeKategorieDesMonats(),
-      summeFixkostenGezahltJeKategorie(),
+      kategorienAbfrage.then((liste) => summeGezahltJeKategorie(liste.map((k) => k.id))),
       summenProRuecklage(),
     ])
       .then(
@@ -73,8 +77,9 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
           entnahmen,
         ]) => {
           if (abgebrochen) return
-          setKategorien(geladeneKategorien)
-          setFixkosten(geladeneFixkosten)
+          setKategorien(geladeneKategorien.filter((k) => k.aktiv))
+          // Das geplante Einkommen wird unter "Prognose" gepflegt.
+          setFixkosten(geladeneFixkosten.filter((f) => f.kategorien?.art !== 'einnahme'))
           setRuecklagen(geladeneRuecklagen)
           setEinnahmenGesamt(summen.einnahmenGesamt)
           setGeleistetJeKategorie(geleistet)
@@ -168,7 +173,12 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
         {fixkosten.length > 0 && (
           <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
             {fixkosten.map((posten) => {
-              const betrag = fixkostenMonat([posten], monat)
+              const betrag = betragImMonat(
+                posten.fixbetraege,
+                monat,
+                posten.laeuft_von,
+                posten.laeuft_bis
+              )
               const aenderung = naechsteAenderung(posten.fixbetraege, monat)
               const rest =
                 posten.gesamtbetrag != null
@@ -219,6 +229,14 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
                     >
                       neuer Betrag
                     </button>
+                    {rest != null && (
+                      <button
+                        onClick={() => setSonderzahlungFuer(posten)}
+                        className="text-slate-500 underline"
+                      >
+                        Sonderzahlung
+                      </button>
+                    )}
                     <button
                       onClick={() => setBearbeitetePosition(posten)}
                       className="text-slate-500 underline"
@@ -298,6 +316,8 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
         <FixkostenBearbeiten
           posten={bearbeitetePosition}
           kategorien={kategorien}
+          positionen={fixkosten}
+          gezahltJeKategorie={geleistetJeKategorie}
           onFertig={() => {
             setNeuePosition(false)
             setBearbeitetePosition(null)
@@ -318,6 +338,17 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
             neuLaden()
           }}
           onAbbrechen={() => setBetragFuerPosition(null)}
+        />
+      )}
+
+      {sonderzahlungFuer && (
+        <SonderzahlungErfassen
+          posten={sonderzahlungFuer}
+          onFertig={() => {
+            setSonderzahlungFuer(null)
+            neuLaden()
+          }}
+          onAbbrechen={() => setSonderzahlungFuer(null)}
         />
       )}
 

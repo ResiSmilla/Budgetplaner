@@ -10,13 +10,23 @@ export function formatBetrag(betrag) {
   return waehrungsFormat.format(Number(betrag))
 }
 
+// Liest einen eingetippten Betrag in deutscher Schreibweise: "1234,56",
+// "1.234,56", "1.234" und "1234.56" sind gültig. Alles andere liefert NaN,
+// damit nie still ein falscher Betrag gespeichert wird.
+export function betragLesen(text) {
+  let t = String(text).replace(/[\s€]/g, '')
+  if (/^-?\d{1,3}(\.\d{3})+(,\d*)?$/.test(t)) t = t.replace(/\./g, '')
+  t = t.replace(',', '.')
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : NaN
+}
+
 export function formatDatum(datumIso) {
   if (!datumIso) return ''
   const [jahr, monat, tag] = datumIso.split('-')
   return `${tag}.${monat}.${jahr}`
 }
 
-function zuIsoDatum(datum) {
+export function zuIsoDatum(datum) {
   const jahr = datum.getFullYear()
   const monat = String(datum.getMonth() + 1).padStart(2, '0')
   const tag = String(datum.getDate()).padStart(2, '0')

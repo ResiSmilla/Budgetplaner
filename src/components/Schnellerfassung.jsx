@@ -4,7 +4,7 @@ import { ruecklagenLaden } from '../lib/ruecklagen'
 import { buchungErstellen, zuletztGenutzteKategorieIds } from '../lib/buchungen'
 import { warteschlangeGroesse, warteschlangeHinzufuegen } from '../lib/offlineWarteschlange'
 import { auswahlLaden, auswahlSpeichern } from '../lib/auswahlCache'
-import { heuteAlsIso } from '../logik/format'
+import { betragLesen, heuteAlsIso } from '../logik/format'
 
 // Ein fehlgeschlagener Buchungsversuch gilt nur dann als "kein Netz" (und
 // landet in der Offline-Warteschlange), wenn er wie ein echter
@@ -122,7 +122,7 @@ export function Schnellerfassung({ onGebucht }) {
     ereignis.preventDefault()
     setFehler(null)
 
-    const betragZahl = parseFloat(betrag.replace(',', '.'))
+    const betragZahl = betragLesen(betrag)
     if (
       (!ausgewaehlteKategorie && !ausgewaehlteRuecklage) ||
       isNaN(betragZahl) ||

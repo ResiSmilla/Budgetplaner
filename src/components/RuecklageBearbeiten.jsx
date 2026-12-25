@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ruecklageErstellen, ruecklageAktualisieren } from '../lib/ruecklagen'
+import { betragLesen } from '../logik/format'
 
 export function RuecklageBearbeiten({ topf, onFertig, onAbbrechen }) {
   const istNeu = !topf
@@ -18,12 +19,12 @@ export function RuecklageBearbeiten({ topf, onFertig, onAbbrechen }) {
     ereignis.preventDefault()
     setFehler(null)
 
-    const zufuehrungZahl = parseFloat(monatlicheZufuehrung.replace(',', '.'))
+    const zufuehrungZahl = betragLesen(monatlicheZufuehrung)
     if (!name.trim() || isNaN(zufuehrungZahl) || zufuehrungZahl < 0) {
       setFehler('Bitte Name und monatliche Zuführung angeben.')
       return
     }
-    const zielbetragZahl = zielbetrag ? parseFloat(zielbetrag.replace(',', '.')) : null
+    const zielbetragZahl = zielbetrag ? betragLesen(zielbetrag) : null
 
     setWirdGespeichert(true)
     try {

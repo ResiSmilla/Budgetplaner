@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { fixkostenErstellen, fixkostenAktualisieren } from '../lib/fixkosten'
+import { betragLesen } from '../logik/format'
 
 const RHYTHMUS_LABEL = {
   monatlich: 'Monatlich',
@@ -11,7 +12,17 @@ const RHYTHMUS_LABEL = {
 // Legt eine neue Fixkosten-/Sparraten-Position an oder bearbeitet die
 // Stammdaten einer bestehenden. Der laufende Betrag wird separat über
 // FixbetragBearbeiten gepflegt (zeitvariable Beträge, Abschnitt 5).
-export function FixkostenBearbeiten({ posten, kategorien, onFertig, onAbbrechen }) {
+//
+// Bei Schulden trägt die Nutzerin nur ein, was heute noch offen ist. In der
+// Datenbank steht weiterhin der Gesamtbetrag (offen + bereits gezahlt).
+export function FixkostenBearbeiten({
+  posten,
+  kategorien,
+  positionen,
+  gezahltJeKategorie,
+  onFertig,
+  onAbbrechen,
+}) {
   const istNeu = !posten
 
   // Nur aktive Kategorien stehen zur Auswahl (Abschnitt 13: Ausblenden soll
@@ -39,9 +50,11 @@ export function FixkostenBearbeiten({ posten, kategorien, onFertig, onAbbrechen 
   )
   const [laeuftVon, setLaeuftVon] = useState(posten?.laeuft_von ?? '')
   const [laeuftBis, setLaeuftBis] = useState(posten?.laeuft_bis ?? '')
-  const [gesamtbetrag, setGesamtbetrag] = useState(
-    posten?.gesamtbetrag != null ? String(posten.gesamtbetrag).replace('.', ',') : ''
-  )
+  const [offen, setOffen] = useState(() => {
+    if (posten?.gesamtbetrag == null) return ''
+    const rest = Number(posten.gesamtbetrag) - (gezahltJeKategorie[posten.kategorie_id] ?? 0)
+    return String(Math.max(0, Math.round(rest * 100) / 100)).replace('.', ',')
+  })
   const [anfangsbetrag, setAnfangsbetrag] = useState('')
   const [fehler, setFehler] = useState(null)
   const [wirdGespeichert, setWirdGespeichert] = useState(false)
@@ -55,12 +68,33 @@ export function FixkostenBearbeiten({ posten, kategorien, onFertig, onAbbrechen 
       return
     }
 
-    const gesamtbetragZahl = gesamtbetrag ? parseFloat(gesamtbetrag.replace(',', '.')) : null
+    const offenZahl = offen.trim() ? betragLesen(offen) : null
+    if (offenZahl != null && !(offenZahl >= 0)) {
+      setFehler('Bitte einen gültigen offenen Betrag angeben oder das Feld leer lassen.')
+      return
+    }
+    // Gezahltes wird je Kategorie gezählt. Teilen sich zwei Positionen eine
+    // Kategorie, würde die Restschuld zu schnell sinken.
+    if (
+      positionen.some(
+        (p) =>
+          p.id !== posten?.id &&
+          p.kategorie_id === kategorieId &&
+          (offenZahl != null || p.gesamtbetrag != null)
+      )
+    ) {
+      setFehler(
+        'Eine Schuld braucht eine eigene Kategorie, sonst stimmt die Restschuld nicht. Bitte in den Einstellungen eine anlegen (Art Fixkosten).'
+      )
+      return
+    }
+    const gesamtbetragZahl =
+      offenZahl != null ? offenZahl + (gezahltJeKategorie[kategorieId] ?? 0) : null
 
     setWirdGespeichert(true)
     try {
       if (istNeu) {
-        const anfangsbetragZahl = parseFloat(anfangsbetrag.replace(',', '.'))
+        const anfangsbetragZahl = betragLesen(anfangsbetrag)
         if (isNaN(anfangsbetragZahl) || anfangsbetragZahl <= 0) {
           setFehler('Bitte einen gültigen aktuellen Betrag angeben.')
           setWirdGespeichert(false)
@@ -194,13 +228,13 @@ export function FixkostenBearbeiten({ posten, kategorien, onFertig, onAbbrechen 
 
         <div>
           <label className="mb-1 block text-xs text-slate-500">
-            Gesamtbetrag (optional, für Restschuld)
+            Heute noch offen (optional, nur bei Schulden)
           </label>
           <input
             type="text"
             inputMode="decimal"
-            value={gesamtbetrag}
-            onChange={(e) => setGesamtbetrag(e.target.value)}
+            value={offen}
+            onChange={(e) => setOffen(e.target.value)}
             className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
           />
         </div>

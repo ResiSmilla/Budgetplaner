@@ -1,14 +1,19 @@
 import { supabase } from './supabase'
 
-// Lädt alle Budgets eines Monats als Zuordnung { kategorie_id: betrag }, damit
-// die Übersichtsseite sie bequem je Kategorie nachschlagen kann.
+// Lädt die in einem Monat geltenden Budgets als Zuordnung { kategorie_id: betrag }.
+// Ein Budget gilt weiter, bis ein neues gesetzt wird (Wunsch der Nutzerin):
+// Es zählt also je Kategorie der jüngste Eintrag bis zu diesem Monat.
 export async function budgetsDesMonatsLaden(monat) {
-  const { data, error } = await supabase.from('budgets').select('*').eq('monat', monat)
+  const { data, error } = await supabase
+    .from('budgets')
+    .select('*')
+    .lte('monat', monat)
+    .order('monat', { ascending: false })
   if (error) throw error
 
   const zuordnung = {}
   for (const zeile of data) {
-    zuordnung[zeile.kategorie_id] = Number(zeile.betrag)
+    zuordnung[zeile.kategorie_id] ??= Number(zeile.betrag)
   }
   return zuordnung
 }

@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { alleZeilen } from './seitenweise'
 import { heuteAlsIso, monatsspanneIso } from '../logik/format'
 
 export async function buchungenDesMonatsLaden(kategorieId, datum = new Date()) {
@@ -51,7 +52,7 @@ export async function summenJeKategorieDesMonats(datum = new Date()) {
 export async function letzteBuchungenLaden(limit = 10) {
   const { data, error } = await supabase
     .from('buchungen')
-    .select('*, kategorien(name), ruecklagen(name)')
+    .select('*, kategorien(id, name, art), ruecklagen(name)')
     .eq('status', 'ist')
     .order('erstellt_am', { ascending: false })
     .limit(limit)
@@ -172,20 +173,21 @@ export async function buchungenDerRuecklageLaden(ruecklageId) {
   return data
 }
 
-// Summe der bereits automatisch erzeugten Fixkosten-Buchungen je Kategorie —
-// für die Restschuld-Anzeige (Abschnitt 6: "restschuld = gesamtbetrag −
-// Summe der bereits geleisteten Raten").
-export async function summeFixkostenGezahltJeKategorie() {
-  const { data, error } = await supabase
-    .from('buchungen')
-    .select('kategorie_id, betrag')
-    .eq('status', 'ist')
-    .eq('quelle', 'fixkosten')
-  if (error) throw error
-
+// Bereits gezahlte Summe je Kategorie, für die Restschuld (Abschnitt 6). Zählt
+// automatische Raten und von Hand gebuchte Sonderzahlungen. Einnahmen bleiben
+// außen vor.
+export async function summeGezahltJeKategorie(kategorieIds) {
+  if (kategorieIds.length === 0) return {}
+  const zeilen = await alleZeilen(() =>
+    supabase
+      .from('buchungen')
+      .select('id, kategorie_id, betrag')
+      .eq('status', 'ist')
+      .eq('art', 'ausgabe')
+      .in('kategorie_id', kategorieIds)
+  )
   const summen = {}
-  for (const zeile of data) {
-    if (!zeile.kategorie_id) continue
+  for (const zeile of zeilen) {
     summen[zeile.kategorie_id] = (summen[zeile.kategorie_id] ?? 0) + Math.abs(Number(zeile.betrag))
   }
   return summen
@@ -194,15 +196,15 @@ export async function summeFixkostenGezahltJeKategorie() {
 // Summe der bisherigen Entnahmen je Rücklagentopf, für die Bestandsanzeige
 // in der Übersicht aller Töpfe (eine Abfrage statt einer je Topf).
 export async function summenProRuecklage() {
-  const { data, error } = await supabase
-    .from('buchungen')
-    .select('ruecklage_id, betrag')
-    .eq('status', 'ist')
-    .not('ruecklage_id', 'is', null)
-  if (error) throw error
-
+  const zeilen = await alleZeilen(() =>
+    supabase
+      .from('buchungen')
+      .select('id, ruecklage_id, betrag')
+      .eq('status', 'ist')
+      .not('ruecklage_id', 'is', null)
+  )
   const summen = {}
-  for (const zeile of data) {
+  for (const zeile of zeilen) {
     summen[zeile.ruecklage_id] = (summen[zeile.ruecklage_id] ?? 0) + Math.abs(Number(zeile.betrag))
   }
   return summen

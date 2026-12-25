@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useAuth } from './context/AuthContext'
 import { GeschuetzteHuelle } from './components/GeschuetzteHuelle'
 import { Kategorienliste } from './components/Kategorienliste'
@@ -10,6 +10,10 @@ import { Planung } from './components/Planung'
 import { Buchungen } from './components/Buchungen'
 import { fixkostenAutomatischBuchen } from './lib/fixkosten'
 import { warteschlangeVerarbeiten } from './lib/offlineWarteschlange'
+
+// Erst beim Öffnen laden: Die Diagramm-Bibliothek ist groß und soll die
+// Schnellerfassung auf dem Handy nicht ausbremsen.
+const Prognose = lazy(() => import('./components/Prognose'))
 
 function AngemeldeterBereich() {
   const { nutzer, abmelden } = useAuth()
@@ -83,6 +87,12 @@ function AngemeldeterBereich() {
             Planung
           </button>
           <button
+            onClick={() => setAnsicht({ seite: 'prognose' })}
+            className="text-sm text-slate-500 hover:text-slate-700"
+          >
+            Prognose
+          </button>
+          <button
             onClick={() => setAnsicht({ seite: 'einstellungen', reiter: 'kategorien' })}
             className="text-sm text-slate-500 hover:text-slate-700"
             title="Kategorien und Datensicherung"
@@ -138,6 +148,11 @@ function AngemeldeterBereich() {
         )}
         {ansicht.seite === 'planung' && (
           <Planung onZurueck={() => setAnsicht({ seite: 'kategorien' })} />
+        )}
+        {ansicht.seite === 'prognose' && (
+          <Suspense fallback={<p className="px-4 py-6 text-sm text-slate-600">Wird geladen …</p>}>
+            <Prognose onZurueck={() => setAnsicht({ seite: 'kategorien' })} />
+          </Suspense>
         )}
         {ansicht.seite === 'buchungen' && (
           <Buchungen onZurueck={() => setAnsicht({ seite: 'kategorien' })} />

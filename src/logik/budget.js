@@ -78,6 +78,31 @@ export function betragImMonat(fixbetraegeListe, monat, laeuftVon, laeuftBis) {
   return gueltiger ? Number(gueltiger.betrag) : 0
 }
 
+const PERIODE = { monatlich: 1, vierteljaehrlich: 3, halbjaehrlich: 6, jaehrlich: 12 }
+
+// Fortlaufende Nummer eines Monats, damit sich mit YYYY-MM rechnen lässt.
+export function monatsIndex(monatIso) {
+  const [jahr, monat] = monatIso.split('-').map(Number)
+  return jahr * 12 + monat - 1
+}
+
+export function monatAusIndex(index) {
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`
+}
+
+// Der in einem Monat tatsächlich fällige Betrag einer Position. Eine jährliche
+// Position zählt nur in ihrem Fälligkeitsmonat, nicht in jedem Monat.
+// nurOffene: Termine vor der nächsten Fälligkeit sind bereits gebucht und
+// zählen nicht mehr mit (für die Prognose).
+export function faelligerBetrag(posten, monat, { nurOffene = false } = {}) {
+  if (posten.naechste_faelligkeit) {
+    const abstand = monatsIndex(monat) - monatsIndex(posten.naechste_faelligkeit)
+    if (nurOffene && abstand < 0) return 0
+    if (abstand % (PERIODE[posten.rhythmus] ?? 1) !== 0) return 0
+  }
+  return betragImMonat(posten.fixbetraege, monat, posten.laeuft_von, posten.laeuft_bis)
+}
+
 // Nächste bereits hinterlegte Betragsänderung nach einem Monat (Abschnitt 7:
 // "zeigen den nächsten abweichenden Betrag samt Datum"). Liefert den Eintrag
 // mit dem kleinsten gueltig_ab, das noch in der Zukunft liegt, oder null,
@@ -117,10 +142,7 @@ export function naechsterTermin(datumIso, rhythmus) {
 export function fixkostenMonat(positionen, monat) {
   return (positionen ?? [])
     .filter((p) => p.aktiv)
-    .reduce(
-      (summe, p) => summe + betragImMonat(p.fixbetraege, monat, p.laeuft_von, p.laeuft_bis),
-      0
-    )
+    .reduce((summe, p) => summe + faelligerBetrag(p, monat), 0)
 }
 
 // Jahressumme: Monat für Monat aufgebaut (nicht einfach hochgerechnet), damit
@@ -170,10 +192,10 @@ export function summeJeGruppe({ fixkostenPositionen, variableKategorien, ausgabe
   const summen = {}
 
   for (const posten of fixkostenPositionen ?? []) {
-    if (!posten.aktiv) continue
+    if (!posten.aktiv || posten.kategorien?.art === 'einnahme') continue
     const gruppe = posten.kategorien?.gruppe
     if (!gruppe) continue
-    const betrag = betragImMonat(posten.fixbetraege, monat, posten.laeuft_von, posten.laeuft_bis)
+    const betrag = faelligerBetrag(posten, monat)
     summen[gruppe] = (summen[gruppe] ?? 0) + betrag
   }
 

@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { heuteAlsIso } from '../logik/format'
 import { betragImMonat, naechsterTermin } from '../logik/budget'
+import { summeGezahltJeKategorie } from './buchungen'
 
 // Lädt alle Fixkosten-/Sparraten-Positionen samt ihrer zeitlich gültigen
 // Beträge (fixbetraege) und der verknüpften Kategorie (für Name und Art:
@@ -39,7 +40,7 @@ export async function fixkostenErstellen({
       naechste_faelligkeit: naechsteFaelligkeit,
       laeuft_von: laeuftVon || null,
       laeuft_bis: laeuftBis || null,
-      gesamtbetrag: gesamtbetrag || null,
+      gesamtbetrag: gesamtbetrag ?? null,
     })
     .select()
     .single()
@@ -83,10 +84,36 @@ export async function fixbetragErstellen({ fixkostenId, gueltigAb, betrag, bemer
   return data
 }
 
+export async function fixbetragAktualisieren(id, { gueltigAb, betrag, bemerkung }) {
+  const { error } = await supabase
+    .from('fixbetraege')
+    .update({ gueltig_ab: gueltigAb, betrag, bemerkung: bemerkung || null })
+    .eq('id', id)
+  if (error?.code === '23505') {
+    throw new Error('Für diesen Monat gibt es schon einen Betrag. Bitte dort ändern.')
+  }
+  if (error) throw error
+}
+
+export async function fixbetragLoeschen(id) {
+  const { error } = await supabase.from('fixbetraege').delete().eq('id', id)
+  if (error) throw error
+}
+
+// Läuft bereits ein Durchgang, wird er geteilt statt ein zweites Mal gestartet
+// (App-Start und Prognose rufen ihn beide auf). Sonst gäbe es doppelte Buchungen.
+let laufenderDurchgang = null
+export function fixkostenAutomatischBuchen() {
+  laufenderDurchgang ??= faelligeBuchen().finally(() => {
+    laufenderDurchgang = null
+  })
+  return laufenderDurchgang
+}
+
 // Prüft beim Start der App, ob Fixkosten-Positionen fällig sind, und erzeugt
 // dafür automatisch Buchungen (Abschnitt 10, Ausbaustufe 4: "automatische
 // Buchungserzeugung"). Läuft still im Hintergrund, ohne Rückfrage.
-export async function fixkostenAutomatischBuchen() {
+async function faelligeBuchen() {
   const heute = heuteAlsIso()
   const { data: faellige, error } = await supabase
     .from('fixkosten')
@@ -96,16 +123,28 @@ export async function fixkostenAutomatischBuchen() {
     .lte('naechste_faelligkeit', heute)
   if (error) throw error
 
+  // Positionen mit Gesamtbetrag (private Schulden) enden von selbst, sobald
+  // alles zurückgezahlt ist.
+  const gezahlt = await summeGezahltJeKategorie(
+    faellige.filter((p) => p.gesamtbetrag != null && p.kategorie_id).map((p) => p.kategorie_id)
+  )
+
   for (const posten of faellige) {
     if (!posten.kategorie_id) continue // ohne Kategorie keine sinnvolle Buchung
 
     let faelligkeit = posten.naechste_faelligkeit
+    let offen =
+      posten.gesamtbetrag != null
+        ? Number(posten.gesamtbetrag) - (gezahlt[posten.kategorie_id] ?? 0)
+        : Infinity
     const neueBuchungen = []
 
     while (faelligkeit && faelligkeit <= heute) {
       const monat = faelligkeit.slice(0, 7)
-      const betrag = betragImMonat(posten.fixbetraege, monat, posten.laeuft_von, posten.laeuft_bis)
+      const rate = betragImMonat(posten.fixbetraege, monat, posten.laeuft_von, posten.laeuft_bis)
+      const betrag = Math.round(Math.min(rate, offen) * 100) / 100
       if (betrag > 0) {
+        offen -= betrag
         neueBuchungen.push({
           datum: faelligkeit,
           betrag: -Math.abs(betrag),

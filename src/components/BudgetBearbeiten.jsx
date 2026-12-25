@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { budgetSetzen } from '../lib/budgets'
+import { betragLesen } from '../logik/format'
 
 export function BudgetBearbeiten({ kategorie, monat, aktuellesBudget, onFertig, onAbbrechen }) {
   const [betrag, setBetrag] = useState(
@@ -12,7 +13,7 @@ export function BudgetBearbeiten({ kategorie, monat, aktuellesBudget, onFertig, 
     ereignis.preventDefault()
     setFehler(null)
 
-    const betragZahl = parseFloat(betrag.replace(',', '.'))
+    const betragZahl = betragLesen(betrag)
     if (isNaN(betragZahl) || betragZahl < 0) {
       setFehler('Bitte ein gültiges Budget angeben (0 ist erlaubt).')
       return
@@ -38,7 +39,7 @@ export function BudgetBearbeiten({ kategorie, monat, aktuellesBudget, onFertig, 
         <h3 className="text-base font-semibold text-slate-900">
           Budget für {kategorie.name}
         </h3>
-        <p className="text-xs text-slate-400">Gilt für den laufenden Monat.</p>
+        <p className="text-xs text-slate-600">Gilt ab diesem Monat, bis du es änderst.</p>
 
         <div>
           <label className="mb-1 block text-xs text-slate-500">Monatsbudget</label>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { buchungAktualisieren } from '../lib/buchungen'
+import { betragLesen } from '../logik/format'
 
 export function BuchungBearbeiten({ buchung, kategorien, onFertig, onAbbrechen }) {
   const [betrag, setBetrag] = useState(String(Math.abs(buchung.betrag)).replace('.', ','))
@@ -16,7 +17,7 @@ export function BuchungBearbeiten({ buchung, kategorien, onFertig, onAbbrechen }
     ereignis.preventDefault()
     setFehler(null)
 
-    const betragZahl = parseFloat(betrag.replace(',', '.'))
+    const betragZahl = betragLesen(betrag)
     const kategorie = kategorien.find((k) => k.id === kategorieId)
     if (!kategorie || isNaN(betragZahl) || betragZahl <= 0) {
       setFehler('Bitte Betrag und Kategorie angeben.')

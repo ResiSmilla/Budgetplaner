@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { buchungAktualisieren } from '../lib/buchungen'
+import { betragLesen } from '../logik/format'
 
 // Bewusst einfacher als BuchungBearbeiten: eine gegen einen Rücklagentopf
 // gebuchte Ausgabe wird hier nicht auf eine andere Kategorie/Topf
@@ -18,7 +19,7 @@ export function RuecklagenBuchungBearbeiten({ buchung, ruecklage, onFertig, onAb
     ereignis.preventDefault()
     setFehler(null)
 
-    const betragZahl = parseFloat(betrag.replace(',', '.'))
+    const betragZahl = betragLesen(betrag)
     if (isNaN(betragZahl) || betragZahl <= 0) {
       setFehler('Bitte einen gültigen Betrag angeben.')
       return

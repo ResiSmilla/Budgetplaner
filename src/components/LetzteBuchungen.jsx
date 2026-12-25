@@ -131,7 +131,14 @@ export function LetzteBuchungen({ limit = 10, aktualisierenSignal }) {
       {bearbeiteteBuchung && !bearbeiteteBuchung.ruecklage_id && (
         <BuchungBearbeiten
           buchung={bearbeiteteBuchung}
-          kategorien={kategorien}
+          // Die Kategorie der Buchung ist immer wählbar, auch wenn sie sonst nicht
+          // in der Liste steht (Fixkosten, Sonderzahlungen, ausgeblendete).
+          kategorien={
+            !bearbeiteteBuchung.kategorien ||
+            kategorien.some((k) => k.id === bearbeiteteBuchung.kategorie_id)
+              ? kategorien
+              : [bearbeiteteBuchung.kategorien, ...kategorien]
+          }
           onFertig={() => {
             setBearbeiteteBuchung(null)
             neuLaden()
