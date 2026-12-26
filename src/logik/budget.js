@@ -169,15 +169,41 @@ export function restschuld(gesamtbetrag, bereitsGezahlt) {
   return gesamtbetrag - bereitsGezahlt
 }
 
-// Bestand eines Rücklagentopfs: Zuführungen seit Anlage (virtuell berechnet,
-// nicht als einzelne Buchungen gespeichert) abzüglich der tatsächlich gegen
-// den Topf gebuchten Entnahmen (Abschnitt 5).
-export function ruecklagenBestand({ monatlicheZufuehrung, erstelltAb, bisMonat, entnahmen }) {
-  const [jahrA, monatA] = erstelltAb.split('-').map(Number)
+// Wie viele monatliche Zuführungen bis einschließlich `bisMonat` in den Topf
+// geflossen sind. Der Monat, in dem ein Bestand eingetragen wurde, zählt nicht
+// mit: Seine Überweisung steckt schon im eingetragenen Kontostand.
+function anzahlZufuehrungen(topf, bisMonat) {
+  const [jahrA, monatA] = (topf.bestand_ab ?? topf.erstellt_am).split('-').map(Number)
   const [jahrB, monatB] = bisMonat.split('-').map(Number)
-  const monateSeitAnlage = Math.max(0, jahrB * 12 + monatB - (jahrA * 12 + monatA) + 1)
-  const zugefuehrt = monateSeitAnlage * monatlicheZufuehrung
-  return zugefuehrt - entnahmen
+  const monate = jahrB * 12 + monatB - (jahrA * 12 + monatA)
+  return Math.max(0, topf.bestand_ab ? monate : monate + 1)
+}
+
+const aufCent = (zahl) => Math.round(zahl * 100) / 100
+
+// Bestand eines Rücklagentopfs: eingetragener Bestand plus Zuführungen seither
+// (virtuell berechnet, nicht als einzelne Buchungen gespeichert) abzüglich der
+// gegen den Topf gebuchten Ausgaben (Abschnitt 5). Buchungen bis zum Tag des
+// eingetragenen Bestands sind darin schon enthalten.
+export function ruecklagenBestand({ topf, bisMonat, buchungen }) {
+  const entnahmen = buchungen
+    .filter((b) => !topf.bestand_ab || b.datum > topf.bestand_ab)
+    .reduce((s, b) => s + Math.abs(Number(b.betrag)), 0)
+  return aufCent(
+    Number(topf.anfangsbestand ?? 0) +
+      anzahlZufuehrungen(topf, bisMonat) * Number(topf.monatliche_zufuehrung) -
+      entnahmen
+  )
+}
+
+// Eine geänderte Zuführung gilt ab dem nächsten Monat. Damit der heutige
+// Bestand gleich bleibt, gleicht der Anfangsbestand die Differenz der schon
+// gezählten Monate aus.
+export function anfangsbestandNachAenderung({ topf, bisMonat, neueZufuehrung }) {
+  return aufCent(
+    Number(topf.anfangsbestand ?? 0) +
+      anzahlZufuehrungen(topf, bisMonat) * (Number(topf.monatliche_zufuehrung) - neueZufuehrung)
+  )
 }
 
 // Reine Informationszahl auf Wunsch der Nutzerin, keine Budgetlogik: Fixkosten-

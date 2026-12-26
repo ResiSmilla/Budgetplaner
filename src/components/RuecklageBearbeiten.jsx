@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { ruecklageErstellen, ruecklageAktualisieren } from '../lib/ruecklagen'
-import { betragLesen } from '../logik/format'
+import { anfangsbestandNachAenderung } from '../logik/budget'
+import { betragLesen, heuteAlsIso, monatAlsIso } from '../logik/format'
 
-export function RuecklageBearbeiten({ topf, onFertig, onAbbrechen }) {
+export function RuecklageBearbeiten({ topf, bestand, onFertig, onAbbrechen }) {
   const istNeu = !topf
 
   const [name, setName] = useState(topf?.name ?? '')
@@ -11,6 +12,10 @@ export function RuecklageBearbeiten({ topf, onFertig, onAbbrechen }) {
   )
   const [zielbetrag, setZielbetrag] = useState(
     topf?.zielbetrag != null ? String(topf.zielbetrag).replace('.', ',') : ''
+  )
+  // bestand: der von der App errechnete heutige Bestand, bei neuen Töpfen null.
+  const [bestandHeute, setBestandHeute] = useState(
+    bestand != null ? String(bestand).replace('.', ',') : ''
   )
   const [fehler, setFehler] = useState(null)
   const [wirdGespeichert, setWirdGespeichert] = useState(false)
@@ -24,23 +29,33 @@ export function RuecklageBearbeiten({ topf, onFertig, onAbbrechen }) {
       setFehler('Bitte Name und monatliche Zuführung angeben.')
       return
     }
+    const bestandZahl = bestandHeute.trim() ? betragLesen(bestandHeute) : null
+    if (Number.isNaN(bestandZahl)) {
+      setFehler('Der Bestand ist kein gültiger Betrag.')
+      return
+    }
     const zielbetragZahl = zielbetrag ? betragLesen(zielbetrag) : null
+
+    const werte = {
+      name: name.trim(),
+      monatliche_zufuehrung: zufuehrungZahl,
+      zielbetrag: zielbetragZahl || null,
+    }
+    if (bestandZahl !== null && bestandZahl !== bestand) {
+      werte.anfangsbestand = bestandZahl
+      werte.bestand_ab = heuteAlsIso()
+    } else if (!istNeu && zufuehrungZahl !== Number(topf.monatliche_zufuehrung)) {
+      werte.anfangsbestand = anfangsbestandNachAenderung({
+        topf,
+        bisMonat: monatAlsIso(),
+        neueZufuehrung: zufuehrungZahl,
+      })
+    }
 
     setWirdGespeichert(true)
     try {
-      if (istNeu) {
-        await ruecklageErstellen({
-          name: name.trim(),
-          monatlicheZufuehrung: zufuehrungZahl,
-          zielbetrag: zielbetragZahl,
-        })
-      } else {
-        await ruecklageAktualisieren(topf.id, {
-          name: name.trim(),
-          monatliche_zufuehrung: zufuehrungZahl,
-          zielbetrag: zielbetragZahl,
-        })
-      }
+      if (istNeu) await ruecklageErstellen(werte)
+      else await ruecklageAktualisieren(topf.id, werte)
       onFertig()
     } catch (e) {
       setFehler(e.message)
@@ -78,6 +93,24 @@ export function RuecklageBearbeiten({ topf, onFertig, onAbbrechen }) {
             onChange={(e) => setMonatlicheZufuehrung(e.target.value)}
             className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
           />
+        </div>
+
+        <div>
+          <label htmlFor="bestand-heute" className="mb-1 block text-xs text-slate-600">
+            Bestand heute
+          </label>
+          <input
+            id="bestand-heute"
+            type="text"
+            inputMode="decimal"
+            value={bestandHeute}
+            onChange={(e) => setBestandHeute(e.target.value)}
+            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
+          />
+          <p className="mt-1 text-xs text-slate-600">
+            Stimmt der Betrag nicht, trage den Kontostand ein. Die Überweisung für diesen Monat und
+            alle Ausgaben bis heute gelten darin als enthalten.
+          </p>
         </div>
 
         <div>

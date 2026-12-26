@@ -193,19 +193,17 @@ export async function summeGezahltJeKategorie(kategorieIds) {
   return summen
 }
 
-// Summe der bisherigen Entnahmen je Rücklagentopf, für die Bestandsanzeige
-// in der Übersicht aller Töpfe (eine Abfrage statt einer je Topf).
-export async function summenProRuecklage() {
+// Alle Buchungen gegen Rücklagentöpfe, je Topf gesammelt, für die
+// Bestandsanzeige in der Übersicht (eine Abfrage statt einer je Topf).
+export async function buchungenJeRuecklage() {
   const zeilen = await alleZeilen(() =>
     supabase
       .from('buchungen')
-      .select('id, ruecklage_id, betrag')
+      .select('id, ruecklage_id, datum, betrag')
       .eq('status', 'ist')
       .not('ruecklage_id', 'is', null)
   )
-  const summen = {}
-  for (const zeile of zeilen) {
-    summen[zeile.ruecklage_id] = (summen[zeile.ruecklage_id] ?? 0) + Math.abs(Number(zeile.betrag))
-  }
-  return summen
+  const jeTopf = {}
+  for (const zeile of zeilen) (jeTopf[zeile.ruecklage_id] ??= []).push(zeile)
+  return jeTopf
 }

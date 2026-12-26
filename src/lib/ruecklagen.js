@@ -9,17 +9,19 @@ export async function ruecklagenLaden() {
   return data
 }
 
-export async function ruecklageErstellen({ name, monatlicheZufuehrung, zielbetrag }) {
-  const { data, error } = await supabase
-    .from('ruecklagen')
-    .insert({
-      name,
-      monatliche_zufuehrung: monatlicheZufuehrung,
-      zielbetrag: zielbetrag || null,
-    })
-    .select()
-    .single()
+// Schlägt fehl, solange der einmalige SQL-Schritt für "Bestand heute" fehlt.
+function pruefen(error) {
+  if (error?.code === 'PGRST204') {
+    throw new Error(
+      'In Supabase fehlt noch der einmalige Einrichtungsschritt für „Bestand heute“. Es wurde nichts gespeichert.'
+    )
+  }
   if (error) throw error
+}
+
+export async function ruecklageErstellen(werte) {
+  const { data, error } = await supabase.from('ruecklagen').insert(werte).select().single()
+  pruefen(error)
   return data
 }
 
@@ -30,6 +32,6 @@ export async function ruecklageAktualisieren(id, aenderungen) {
     .eq('id', id)
     .select()
     .single()
-  if (error) throw error
+  pruefen(error)
   return data
 }

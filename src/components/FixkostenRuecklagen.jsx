@@ -9,7 +9,7 @@ import { ruecklagenLaden } from '../lib/ruecklagen'
 import {
   summenJeKategorieDesMonats,
   summeGezahltJeKategorie,
-  summenProRuecklage,
+  buchungenJeRuecklage,
 } from '../lib/buchungen'
 import {
   betragImMonat,
@@ -42,7 +42,7 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
   const [ruecklagen, setRuecklagen] = useState([])
   const [einnahmenGesamt, setEinnahmenGesamt] = useState(0)
   const [geleistetJeKategorie, setGeleistetJeKategorie] = useState({})
-  const [entnahmenJeRuecklage, setEntnahmenJeRuecklage] = useState({})
+  const [buchungenJeTopf, setBuchungenJeTopf] = useState({})
   const [laedt, setLaedt] = useState(true)
   const [fehler, setFehler] = useState(null)
   const [version, setVersion] = useState(0)
@@ -66,7 +66,7 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
       ruecklagenLaden(),
       summenJeKategorieDesMonats(),
       kategorienAbfrage.then((liste) => summeGezahltJeKategorie(liste.map((k) => k.id))),
-      summenProRuecklage(),
+      buchungenJeRuecklage(),
     ])
       .then(
         ([
@@ -75,7 +75,7 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
           geladeneRuecklagen,
           summen,
           geleistet,
-          entnahmen,
+          topfBuchungen,
         ]) => {
           if (abgebrochen) return
           setKategorien(geladeneKategorien.filter((k) => k.aktiv))
@@ -84,7 +84,7 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
           setRuecklagen(geladeneRuecklagen)
           setEinnahmenGesamt(summen.einnahmenGesamt)
           setGeleistetJeKategorie(geleistet)
-          setEntnahmenJeRuecklage(entnahmen)
+          setBuchungenJeTopf(topfBuchungen)
         }
       )
       .catch((e) => {
@@ -97,6 +97,13 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
       abgebrochen = true
     }
   }, [version])
+
+  const bestandVon = (topf) =>
+    ruecklagenBestand({
+      topf,
+      bisMonat: monatAlsIso(),
+      buchungen: buchungenJeTopf[topf.id] ?? [],
+    })
 
   // Deaktivieren gibt es nicht mehr. Früher deaktivierte Positionen lassen sich
   // weiterhin aktivieren.
@@ -308,12 +315,7 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
         {ruecklagen.length > 0 && (
           <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
             {ruecklagen.map((topf) => {
-              const bestand = ruecklagenBestand({
-                monatlicheZufuehrung: Number(topf.monatliche_zufuehrung),
-                erstelltAb: topf.erstellt_am.slice(0, 7),
-                bisMonat: monat,
-                entnahmen: entnahmenJeRuecklage[topf.id] ?? 0,
-              })
+              const bestand = bestandVon(topf)
 
               return (
                 <li key={topf.id} className="px-4 py-3 text-sm">
@@ -388,6 +390,7 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
       {(neuerTopf || bearbeiteterTopf) && (
         <RuecklageBearbeiten
           topf={bearbeiteterTopf}
+          bestand={bearbeiteterTopf ? bestandVon(bearbeiteterTopf) : null}
           onFertig={() => {
             setNeuerTopf(false)
             setBearbeiteterTopf(null)
