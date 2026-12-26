@@ -3,6 +3,7 @@ import { kategorienLaden } from '../lib/kategorien'
 import {
   fixkostenLaden,
   fixkostenAktualisieren,
+  fixkostenLoeschen,
 } from '../lib/fixkosten'
 import { ruecklagenLaden } from '../lib/ruecklagen'
 import {
@@ -97,9 +98,33 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
     }
   }, [version])
 
-  async function handleAktivSchalten(posten) {
+  // Deaktivieren gibt es nicht mehr. Früher deaktivierte Positionen lassen sich
+  // weiterhin aktivieren.
+  async function handleAktivieren(posten) {
+    setFehler(null)
     try {
-      await fixkostenAktualisieren(posten.id, { aktiv: !posten.aktiv })
+      await fixkostenAktualisieren(posten.id, { aktiv: true })
+      neuLaden()
+    } catch (e) {
+      setFehler(e.message)
+    }
+  }
+
+  // Die Beträge stehen mit in der Rückfrage, damit sich gleichnamige Positionen
+  // unterscheiden lassen.
+  async function handleLoeschen(posten) {
+    const betraege = [...posten.fixbetraege]
+      .sort((a, b) => a.gueltig_ab.localeCompare(b.gueltig_ab))
+      .map((b) => `ab ${formatMonatKurz(b.gueltig_ab)}: ${formatBetrag(Number(b.betrag))}`)
+    const frage = [
+      `${posten.aktiv ? 'Aktive' : 'Deaktivierte'} Position „${posten.name}“ endgültig löschen?`,
+      betraege.join('\n'),
+      'Bereits erfasste Buchungen bleiben erhalten.',
+    ]
+    if (!window.confirm(frage.filter(Boolean).join('\n\n'))) return
+    setFehler(null)
+    try {
+      await fixkostenLoeschen(posten.id)
       neuLaden()
     } catch (e) {
       setFehler(e.message)
@@ -243,11 +268,19 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
                     >
                       bearbeiten
                     </button>
+                    {!posten.aktiv && (
+                      <button
+                        onClick={() => handleAktivieren(posten)}
+                        className="text-slate-500 underline"
+                      >
+                        aktivieren
+                      </button>
+                    )}
                     <button
-                      onClick={() => handleAktivSchalten(posten)}
-                      className="text-slate-500 underline"
+                      onClick={() => handleLoeschen(posten)}
+                      className="text-red-700 underline"
                     >
-                      {posten.aktiv ? 'deaktivieren' : 'aktivieren'}
+                      löschen
                     </button>
                   </div>
                 </li>

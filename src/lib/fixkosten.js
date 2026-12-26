@@ -68,6 +68,14 @@ export async function fixkostenAktualisieren(id, aenderungen) {
   return data
 }
 
+// Löscht eine Position endgültig. Ihre hinterlegten Beträge löscht die Datenbank
+// mit (on delete cascade). Bereits erzeugte Buchungen hängen an der Kategorie,
+// nicht an der Position, und bleiben daher erhalten.
+export async function fixkostenLoeschen(id) {
+  const { error } = await supabase.from('fixkosten').delete().eq('id', id)
+  if (error) throw error
+}
+
 // Neuer, ab einem Monat gültiger Betrag (z. B. bei einer Mieterhöhung oder
 // einer neuen Finanzierungsrate). Überschreibt einen Eintrag für denselben
 // Monat, falls schon einer existiert (eindeutig je fixkosten_id + gueltig_ab).
