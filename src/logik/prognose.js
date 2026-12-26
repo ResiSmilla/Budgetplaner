@@ -147,7 +147,9 @@ export function prognoseBerechnen({
           (p) =>
             restschuld[p.id] > 0 &&
             !(p.laeuft_bis && monatsIndex(p.laeuft_bis) <= m) &&
-            faelligerBetrag({ ...p, naechste_faelligkeit: null }, monat) > 0
+            // Auch eine ausgesetzte Rate (0 €) zählt, wenn es später weitergeht.
+            (faelligerBetrag({ ...p, naechste_faelligkeit: null }, monat) > 0 ||
+              p.fixbetraege.some((b) => b.gueltig_ab > monat && Number(b.betrag) > 0))
         )
       const letztes = Math.max(0, ...Object.values(schuldenfrei).map(monatsIndex))
       if (laeuftNoch) ende += 1

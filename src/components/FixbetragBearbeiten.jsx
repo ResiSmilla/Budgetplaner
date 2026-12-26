@@ -11,11 +11,14 @@ const LEER = { id: null, gueltigAb: monatAlsIso(), betrag: '', bemerkung: '' }
 export function FixbetragBearbeiten({ posten, onFertig, onAbbrechen }) {
   const [eingabe, setEingabe] = useState(LEER)
   const eintraege = [...posten.fixbetraege].sort((a, b) => a.gueltig_ab.localeCompare(b.gueltig_ab))
+  // Nur Rückzahlungen lassen sich mit 0 € aussetzen.
+  const istSchuld = posten.gesamtbetrag != null
   const setzen = (feld) => (e) => setEingabe({ ...eingabe, [feld]: e.target.value })
 
   async function speichern() {
     const betrag = betragLesen(eingabe.betrag)
-    if (!(betrag > 0) || !eingabe.gueltigAb) throw new Error('Bitte Monat und Betrag angeben.')
+    const gueltig = istSchuld ? betrag >= 0 : betrag > 0
+    if (!gueltig || !eingabe.gueltigAb) throw new Error('Bitte Monat und Betrag angeben.')
     if (eingabe.id) await fixbetragAktualisieren(eingabe.id, { ...eingabe, betrag })
     else await fixbetragErstellen({ ...eingabe, fixkostenId: posten.id, betrag })
     onFertig()
@@ -39,6 +42,11 @@ export function FixbetragBearbeiten({ posten, onFertig, onAbbrechen }) {
   return (
     <Dialog
       titel={eingabe.id ? `Betrag ändern: ${posten.name}` : `Neuer Betrag für ${posten.name}`}
+      hinweis={
+        istSchuld
+          ? 'Rate aussetzen: 0 eintragen. Danach für den Monat, in dem es weitergeht, wieder die Rate eintragen, sonst bleibt es bei 0.'
+          : undefined
+      }
       onSpeichern={speichern}
       onAbbrechen={onAbbrechen}
     >
@@ -82,6 +90,7 @@ export function FixbetragBearbeiten({ posten, onFertig, onAbbrechen }) {
               >
                 <span className="text-slate-900">
                   ab {formatMonatKurz(eintrag.gueltig_ab)}: {formatBetrag(eintrag.betrag)}
+                  {Number(eintrag.betrag) === 0 && ' (Pause)'}
                 </span>
                 <span className="flex gap-3">
                   <button
