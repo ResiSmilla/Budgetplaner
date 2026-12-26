@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { buchungAktualisieren } from '../lib/buchungen'
+import { ruecklagenLaden } from '../lib/ruecklagen'
 import { betragLesen } from '../logik/format'
 
 // Bewusst einfacher als BuchungBearbeiten: eine gegen einen Rücklagentopf
-// gebuchte Ausgabe wird hier nicht auf eine andere Kategorie/Topf
-// umgehängt, nur Betrag, Datum, Notiz und Stichwörter sind änderbar.
+// gebuchte Ausgabe lässt sich hier in einen anderen Topf verschieben, aber
+// nicht auf eine Kategorie umhängen.
 export function RuecklagenBuchungBearbeiten({ buchung, ruecklage, onFertig, onAbbrechen }) {
   const [betrag, setBetrag] = useState(String(Math.abs(buchung.betrag)).replace('.', ','))
   const [datum, setDatum] = useState(buchung.datum)
@@ -12,8 +13,24 @@ export function RuecklagenBuchungBearbeiten({ buchung, ruecklage, onFertig, onAb
   const [stichwoerterText, setStichwoerterText] = useState(
     (buchung.stichwoerter || []).join(', ')
   )
+  const [toepfe, setToepfe] = useState([ruecklage])
+  const [topfId, setTopfId] = useState(ruecklage.id)
   const [fehler, setFehler] = useState(null)
   const [wirdGespeichert, setWirdGespeichert] = useState(false)
+
+  useEffect(() => {
+    let abgebrochen = false
+    ruecklagenLaden()
+      .then((daten) => {
+        if (!abgebrochen) setToepfe(daten)
+      })
+      .catch((e) => {
+        if (!abgebrochen) setFehler(e.message)
+      })
+    return () => {
+      abgebrochen = true
+    }
+  }, [])
 
   async function handleSubmit(ereignis) {
     ereignis.preventDefault()
@@ -34,7 +51,7 @@ export function RuecklagenBuchungBearbeiten({ buchung, ruecklage, onFertig, onAb
     try {
       await buchungAktualisieren(buchung.id, {
         betrag: betragZahl,
-        ruecklage,
+        ruecklage: { id: topfId },
         datum,
         notiz,
         stichwoerter,
@@ -54,6 +71,24 @@ export function RuecklagenBuchungBearbeiten({ buchung, ruecklage, onFertig, onAb
         className="w-full max-w-sm space-y-3 rounded-lg bg-white p-5 shadow-lg"
       >
         <h3 className="text-base font-semibold text-slate-900">Buchung bearbeiten</h3>
+
+        <div>
+          <label htmlFor="buchung-topf" className="mb-1 block text-xs text-slate-600">
+            Topf
+          </label>
+          <select
+            id="buchung-topf"
+            value={topfId}
+            onChange={(e) => setTopfId(e.target.value)}
+            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
+          >
+            {toepfe.map((topf) => (
+              <option key={topf.id} value={topf.id}>
+                {topf.name}
+              </option>
+            ))}
+          </select>
+        </div>
 
         <div>
           <label className="mb-1 block text-xs text-slate-500">Betrag</label>

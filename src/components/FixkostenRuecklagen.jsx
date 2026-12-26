@@ -5,7 +5,7 @@ import {
   fixkostenAktualisieren,
   fixkostenLoeschen,
 } from '../lib/fixkosten'
-import { ruecklagenLaden } from '../lib/ruecklagen'
+import { ruecklageLoeschen, ruecklagenLaden } from '../lib/ruecklagen'
 import {
   summenJeKategorieDesMonats,
   summeGezahltJeKategorie,
@@ -114,6 +114,24 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
       neuLaden()
     } catch (e) {
       setFehler(e.message)
+    }
+  }
+
+  async function handleTopfLoeschen(topf) {
+    if (
+      !window.confirm(
+        `Topf „${topf.name}“ endgültig löschen?\n\nDie monatliche Zuführung von ${formatBetrag(
+          Number(topf.monatliche_zufuehrung)
+        )} fällt weg.`
+      )
+    )
+      return
+    try {
+      await ruecklageLoeschen(topf.id)
+      neuLaden()
+    } catch (e) {
+      // Als Dialog, weil die Fehlerzeile weit oben und hier nicht im Blick ist.
+      window.alert(e.message)
     }
   }
 
@@ -328,9 +346,15 @@ export function FixkostenRuecklagen({ onZurueck, onRuecklageWaehlen }) {
                     </button>
                     <button
                       onClick={() => setBearbeiteterTopf(topf)}
-                      className="shrink-0 text-xs text-slate-400 underline"
+                      className="shrink-0 text-xs text-slate-600 underline"
                     >
                       bearbeiten
+                    </button>
+                    <button
+                      onClick={() => handleTopfLoeschen(topf)}
+                      className="shrink-0 text-xs text-red-700 underline"
+                    >
+                      löschen
                     </button>
                   </div>
                   <div className="mt-1 text-xs text-slate-400">

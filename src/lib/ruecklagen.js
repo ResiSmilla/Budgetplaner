@@ -35,3 +35,15 @@ export async function ruecklageAktualisieren(id, aenderungen) {
   pruefen(error)
   return data
 }
+
+// Buchungen halten ihren Topf fest (on delete restrict), damit keine Ausgabe
+// ihre Zuordnung verliert.
+export async function ruecklageLoeschen(id) {
+  const { error } = await supabase.from('ruecklagen').delete().eq('id', id)
+  if (error?.code === '23503') {
+    throw new Error(
+      'In diesem Topf liegen noch Buchungen. Tippe auf seinen Namen und verschiebe sie zuerst über „bearbeiten“ in einen anderen Topf.'
+    )
+  }
+  if (error) throw error
+}
