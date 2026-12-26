@@ -17,7 +17,7 @@ import { RuecklagenBuchungBearbeiten } from './RuecklagenBuchungBearbeiten'
 // bestehenden Buchungsliste je Kategorie): Wurde eine hier erscheinende
 // Kategorie inzwischen ausgeblendet, fehlt sie in der Auswahl des
 // Bearbeiten-Dialogs. Betrifft nur das Bearbeiten, nicht die Anzeige.
-export function LetzteBuchungen({ limit = 10, aktualisierenSignal }) {
+export function LetzteBuchungen({ limit = 20, aktualisierenSignal }) {
   const [buchungen, setBuchungen] = useState([])
   const [kategorien, setKategorien] = useState([])
   const [ruecklagen, setRuecklagen] = useState([])
@@ -84,7 +84,9 @@ export function LetzteBuchungen({ limit = 10, aktualisierenSignal }) {
                 <div className="font-medium text-slate-900">
                   {formatBetrag(buchung.betrag)}
                   <span className="ml-2 font-normal text-slate-500">
-                    {buchung.kategorien?.name ?? buchung.ruecklagen?.name ?? '—'}
+                    {buchung.ruecklagen
+                      ? `Topf „${buchung.ruecklagen.name}“`
+                      : (buchung.kategorien?.name ?? '—')}
                   </span>
                 </div>
                 <div className="text-slate-400">

@@ -31,7 +31,7 @@ export function Buchungen({ onZurueck }) {
 
       <Schnellerfassung onGebucht={() => setZuletztGebucht((n) => n + 1)} />
 
-      <LetzteBuchungen limit={10} aktualisierenSignal={zuletztGebucht} />
+      <LetzteBuchungen aktualisierenSignal={zuletztGebucht} />
     </div>
   )
 }
