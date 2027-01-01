@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+/* Schrift liegt im Projekt, damit die App auch ohne Verbindung gleich aussieht
+   und keine Anfrage an fremde Server geht. */
+@font-face {
+  font-family: "Figtree";
+  src: url("./assets/figtree.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+/* Farben der App. Die dunkle Ansicht tauscht unten nur die Werte aus, deshalb
+   in den Komponenten nie feste Farben verwenden. */
+@theme static {
+  --font-sans: "Figtree", system-ui, sans-serif;
+
+  --color-grund: #f3f5f8;
+  --color-kopf: #e2eaf4;
+  --color-karte: #ffffff;
+  --color-flaeche: #eaf0f7;
+  --color-schalter: #dfe6ef;
+  --color-aktiv: #ffffff;
+  --color-spur: #d3deeb;
+  --color-linie: #dbe3ed;
+  --color-rand: #8494a9;
+  --color-tinte: #1b2a41;
+  --color-leise: #4a5a70;
+  --color-haupt: #24406b;
+  --color-knopf: #24406b;
+  --color-balken: #3f6ea8;
+  --color-bordeaux: #8a2f45;
+  --color-bordeaux-knopf: #8a2f45;
+  --color-bordeaux-hell: #f7e9ed;
+  --color-gut: #2c6e54;
+  --color-gut-hell: #e6f2ec;
+  --color-warn: #855600;
+  --color-warn-hell: #fbf0d9;
+
+  /* Zwei Farben im Diagramm, auf Farbsehschwäche geprüft. */
+  --color-einnahmen: #3f6ea8;
+  --color-ausgaben: #8a2f45;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.25rem;
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-grund: #121926;
+    --color-kopf: #1f2c42;
+    --color-karte: #1c2636;
+    --color-flaeche: #263248;
+    --color-schalter: #1c2636;
+    --color-aktiv: #3a4a66;
+    --color-spur: #3a4a66;
+    --color-linie: #2e3b50;
+    --color-rand: #74859c;
+    --color-tinte: #e9eff7;
+    --color-leise: #b0bccd;
+    --color-haupt: #a9c8f0;
+    --color-knopf: #35598f;
+    --color-balken: #86aee0;
+    --color-bordeaux: #eba3b3;
+    --color-bordeaux-knopf: #a5405a;
+    --color-bordeaux-hell: #3b222b;
+    --color-gut: #86cfae;
+    --color-gut-hell: #1c362d;
+    --color-warn: #e8bd6a;
+    --color-warn-hell: #3b2f16;
+    --color-einnahmen: #5b93d8;
+    --color-ausgaben: #c9566f;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--color-grund);
+  color: var(--color-tinte);
+  -webkit-tap-highlight-color: transparent;
+}
+
+::placeholder {
+  color: var(--color-leise);
+  opacity: 1;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-haupt);
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* 16 px Schrift: Bei kleineren Feldern zoomt das iPhone beim Antippen hinein. */
+  .feld {
+    @apply block min-h-11 w-full min-w-0 rounded-md border border-rand bg-karte px-3 py-2 text-base text-tinte;
+  }
+  .knopf {
+    @apply min-h-12 w-full rounded-md bg-knopf px-4 py-2 text-base font-semibold text-white disabled:opacity-50;
+  }
+  .knopf-neben {
+    @apply min-h-12 w-full rounded-md border border-rand bg-karte px-4 py-2 text-base font-medium text-tinte disabled:opacity-50;
+  }
+  .schleier {
+    @apply fixed inset-0 z-40 flex overflow-y-auto bg-black/50 px-4 py-8;
+  }
+  .dialog {
+    @apply m-auto w-full max-w-sm space-y-3 rounded-lg bg-karte p-5;
+  }
+  .seite {
+    @apply mx-auto max-w-md px-5 py-6;
+  }
+  .seite-breit {
+    @apply mx-auto max-w-5xl px-5 py-6;
+  }
+}
